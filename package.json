@@ -1,0 +1,16 @@
+{
+  "name": "pocket-museum",
+  "version": "1.0.0",
+  "description": "A web component that hangs your images along a spiral ramp in a round tower. One file, WebGL 2, no dependencies.",
+  "keywords": ["web-component", "custom-element", "gallery", "photo-gallery", "webgl", "webgl2", "spiral", "museum", "no-dependencies"],
+  "homepage": "https://saxena-a.github.io/pocket-museum/",
+  "repository": { "type": "git", "url": "git+https://github.com/saxena-a/pocket-museum.git" },
+  "author": "Aryan Saxena (https://aryansaxena.fyi)",
+  "license": "MIT",
+  "type": "module",
+  "exports": { ".": { "types": "./pocket-museum.d.ts", "default": "./pocket-museum.js" } },
+  "types": "./pocket-museum.d.ts",
+  "files": ["pocket-museum.js", "pocket-museum.d.ts"],
+  "scripts": { "start": "python3 -m http.server 8123", "test": "node test/browser.mjs" },
+  "devDependencies": { "playwright-core": "^1.50.0" }
+}

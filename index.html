@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16' fill='%23141416'/%3E%3Cpath d='M16 16a3 3 0 0 1 3 3 6 6 0 0 1-9-3 8 8 0 0 1 15-3 10 10 0 0 1-9 13' fill='none' stroke='%23ffd21f' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
+<title>pocket-museum: your photos on one spiral ramp</title>
+<meta name="description" content="A web component that hangs your images along a spiral ramp in a round tower. One file, WebGL 2, no dependencies.">
+<style>
+:root { --bg: #f4f4f2; --ink: #141416; --soft: #5b5b60; --line: #d9d9d5 }
+:root.night { --bg: #17171a; --ink: #f4f4f2; --soft: #a9a9b0; --line: #3a3a40; color-scheme: dark }
+* { box-sizing: border-box; margin: 0 }
+body { background: var(--bg); color: var(--ink); font: 400 17px/27px system-ui, sans-serif }
+a { color: inherit }
+header { display: flex; gap: 8px 24px; align-items: baseline; justify-content: space-between; padding: 16px 20px; flex-wrap: wrap }
+h1 { font-size: 20px; font-weight: 650; letter-spacing: -.01em }
+header p { color: var(--soft); flex: 1 1 260px }
+pocket-museum { height: calc(100svh - 150px); min-height: 420px; --wall: var(--bg) }
+pocket-museum::part(button) { background: var(--ink); color: var(--bg) }
+pocket-museum::part(caption) { background: var(--bg); color: var(--ink) }
+.tools { display: flex; flex-wrap: wrap; gap: 8px; padding: 16px 20px; align-items: center }
+.tools button, .tools label { font: 500 15px/20px system-ui, sans-serif; color: var(--ink); background: none; border: 1px solid var(--line); border-radius: 22px; min-height: 44px; padding: 11px 18px; cursor: pointer }
+.tools button[aria-pressed=true] { background: var(--ink); color: var(--bg); border-color: var(--ink) }
+.tools .own { background: #ffd21f; color: #141416; border-color: #ffd21f }
+.tools span { flex: 1 }
+:is(.tools button, a, input + label, pre, dialog button):focus-visible, input:focus-visible + label { outline: 3px solid var(--ink); outline-offset: 3px }
+input[type=file] { position: absolute; opacity: 0; width: 1px; height: 1px }
+main { padding: 56px 20px 80px; display: grid; gap: 24px; max-width: 760px }
+h2 { font-size: 28px; line-height: 34px; font-weight: 600; letter-spacing: -.02em }
+pre { background: #141416; color: #f4f4f2; border-radius: 14px; padding: 20px; overflow: auto; font: 14px/23px ui-monospace, Menlo, monospace }
+small { color: var(--soft); font-size: 15px; line-height: 23px }
+dialog { border: 0; padding: 0; margin: auto; background: var(--bg); color: var(--ink); max-width: 94vw; border-radius: 14px; overflow: hidden }
+dialog::backdrop { background: rgb(0 0 0 / .72) }
+dialog img { display: block; max-width: 94vw; max-height: 78svh }
+dialog div { display: flex; gap: 16px; align-items: center; justify-content: space-between; padding: 12px 16px }
+dialog button { font: inherit; background: var(--ink); color: var(--bg); border: 0; border-radius: 22px; min-height: 44px; padding: 0 18px; cursor: pointer }
+body.over::after { content: "Let go, and I'll hang them"; position: fixed; inset: 12px; border-radius: 20px; background: #ffd21f; color: #141416; display: grid; place-items: center; font-size: 32px; font-weight: 600; z-index: 9 }
+</style>
+<script type="module" src="pocket-museum.js"></script>
+</head>
+<body>
+<header>
+  <h1>pocket-museum</h1>
+  <p>Every picture you have, on one ramp around a round tower.</p>
+  <a href="https://github.com/saxena-a/pocket-museum">Code on GitHub</a>
+</header>
+
+<pocket-museum aria-label="Paintings and prints" tint></pocket-museum>
+
+<div class="tools">
+  <button type="button" data-hang="colour">Colour</button>
+  <button type="button" data-hang="light">Light to dark</button>
+  <button type="button" data-hang="shuffle">Shuffle</button>
+  <button type="button" id="tint" aria-pressed="true">Painted walls</button>
+  <button type="button" id="night" aria-pressed="false">Night</button>
+  <span></span>
+  <input type="file" id="files" accept="image/*" multiple><label class="own" for="files">Hang your own photos</label>
+</div>
+
+<main>
+  <h2>Put your images inside. That's all of it.</h2>
+  <pre tabindex="0"><code>&lt;script type="module" src="pocket-museum.js"&gt;&lt;/script&gt;
+
+&lt;pocket-museum&gt;
+  &lt;img src="lisbon.jpg" alt="Lisbon, early"&gt;
+  &lt;img src="kyoto.jpg" alt="Kyoto, in the rain"&gt;
+  &lt;img src="venice.jpg" alt="Venice, at low tide"&gt;
+&lt;/pocket-museum&gt;</code></pre>
+  <p>Drag, or use the arrow keys, to walk. Press Escape to go back to the floor. Photos you hang here stay on your computer: nothing is uploaded.</p>
+  <small>The pictures are public domain works from <a href="https://www.metmuseum.org/about-the-met/policies-and-documents/open-access">The Metropolitan Museum of Art's Open Access collection</a>. Made by <a href="https://aryansaxena.fyi">Aryan Saxena</a>, first for the photographs on his own website.</small>
+</main>
+
+<dialog><img alt=""><div><span></span><button type="button">Close</button></div></dialog>
+
+<script type="module">
+import art from './demo/art.js'
+const $ = s => document.querySelector(s), museum = $('pocket-museum'), dialog = $('dialog')
+
+function picture(src, alt, colour) {
+  const img = new Image()
+  img.loading = 'lazy' // the museum loads what it needs itself
+  img.alt = alt
+  img.dataset.colour = colour
+  img.src = src
+  return img
+}
+const works = art.map(([id, artist, colour]) => {
+  const img = picture(`demo/art/${id}.webp`, artist, colour)
+  img.dataset.met = id
+  img.dataset.thumb = `demo/thumbs/${id}.webp`
+  return img
+})
+
+// Three ways to hang them
+const rgb = img => [1, 3, 5].map(i => parseInt(img.dataset.colour.slice(i, i + 2), 16) / 255)
+const light = img => { const [r, g, b] = rgb(img); return .3 * r + .59 * g + .11 * b }
+const hue = img => { const [r, g, b] = rgb(img); return (Math.atan2(Math.sqrt(3) * (g - b), 2 * r - g - b) + 7) % (2 * Math.PI) }
+museum.append(...works.sort((a, b) => hue(a) - hue(b)))
+const hang = {
+  colour: () => museum.hang((a, b) => hue(a) - hue(b)),
+  light: () => museum.hang((a, b) => light(b) - light(a)),
+  shuffle: () => museum.hang(museum.images.map(i => [Math.random(), i]).sort((a, b) => a[0] - b[0]).map(p => p[1]))
+}
+for (const b of document.querySelectorAll('[data-hang]')) b.onclick = () => { hang[b.dataset.hang](); museum.up() }
+
+const toggle = (id, act) => { const b = $(id); b.onclick = () => { const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', on); act(on) } }
+toggle('#tint', on => museum.toggleAttribute('tint', on))
+toggle('#night', on => document.documentElement.classList.toggle('night', on))
+
+// A closer look
+museum.addEventListener('open', e => {
+  const img = e.detail.image
+  dialog.querySelector('img').src = img.src
+  dialog.querySelector('img').alt = img.alt
+  const line = dialog.querySelector('span')
+  line.textContent = img.alt
+  if (img.dataset.met) {
+    const a = document.createElement('a')
+    a.href = `https://www.metmuseum.org/art/collection/search/${img.dataset.met}`
+    a.textContent = 'See it at The Met'
+    line.append(' \u00a0 ', a)
+  }
+  dialog.showModal()
+})
+dialog.querySelector('button').onclick = () => dialog.close()
+dialog.onclick = e => { if (e.target === dialog) dialog.close() }
+
+// Your own photos. They never leave this page.
+let mine = []
+async function own(files) {
+  const found = [...files].filter(f => f.type.startsWith('image/')).slice(0, 400)
+  if (!found.length) return
+  const old = mine, c = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true })
+  mine = []
+  const images = []
+  for (const f of found) {
+    try {
+      const small = await createImageBitmap(f, { resizeWidth: 1, resizeHeight: 1, resizeQuality: 'medium' })
+      c.drawImage(small, 0, 0)
+      small.close()
+    } catch { continue } // not something this browser can show
+    const colour = '#' + [...c.getImageData(0, 0, 1, 1).data].slice(0, 3).map(x => x.toString(16).padStart(2, '0')).join('')
+    const url = URL.createObjectURL(f)
+    mine.push(url)
+    images.push(picture(url, f.name.replace(/\.[^.]+$/, ''), colour))
+  }
+  if (!images.length) { mine = old; return }
+  museum.setAttribute('aria-label', 'Your photos')
+  museum.replaceChildren(...images)
+  old.forEach(u => URL.revokeObjectURL(u))
+  scrollTo({ top: 0 })
+}
+$('#files').onchange = e => { own(e.target.files); }
+addEventListener('dragover', e => { e.preventDefault(); if (e.dataTransfer.types.includes('Files')) document.body.classList.add('over') })
+addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('over') })
+addEventListener('drop', e => { e.preventDefault(); document.body.classList.remove('over'); own(e.dataTransfer.files) })
+</script>
+</body>
+</html>
